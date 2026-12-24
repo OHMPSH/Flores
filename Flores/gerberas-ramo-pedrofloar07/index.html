@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Para Valentina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#03000a;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  canvas{display:block}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#ffb3d1;font:italic 1.1rem Georgia,serif;text-align:center;padding:2rem;z-index:5}
+  #title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;
+    font-family:'Caveat',cursive;font-weight:700;font-size:clamp(1.6rem,4.6vw,2.5rem);
+    color:#ffd0e3;text-shadow:0 0 18px rgba(255,100,160,.65);
+    opacity:0;transition:opacity 3s;pointer-events:none;z-index:3}
+  #title.on{opacity:1}
+  #hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;
+    font-family:'Caveat',cursive;font-weight:500;font-size:clamp(1.2rem,3.4vw,1.7rem);color:#ffc2da;
+    opacity:0;transition:opacity 1.5s;pointer-events:none;z-index:3}
+  #hint.on{opacity:1;animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.45}}
+  .hud{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));z-index:4;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,170,205,.35);color:#ffc2da;border-radius:999px;padding:.35rem .8rem;
+    font:600 .75rem ui-monospace,Menlo,monospace;letter-spacing:.06em;cursor:pointer;opacity:.55;transition:opacity .3s}
+  .hud:hover{opacity:1}
+  #btnAscii{right:14px} #btnReplay{left:14px}
+
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(20,0,12,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+    opacity:0;pointer-events:none;transition:opacity .5s;z-index:10;padding:1.2rem}
+  #overlay.open{opacity:1;pointer-events:auto}
+  .card{width:min(88vw,460px);background:#fffaf3;
+    background-image:repeating-linear-gradient(transparent 0 33px,rgba(229,25,90,.13) 33px 34px);
+    border-radius:10px;padding:2.4rem 1.8rem 2rem;text-align:center;color:#7a1032;
+    box-shadow:0 0 60px rgba(255,90,150,.45),0 20px 60px rgba(0,0,0,.5);
+    transform:translateY(120%) rotate(6deg) scale(.5);
+    transition:transform .8s cubic-bezier(.2,1.1,.3,1);position:relative}
+  #overlay.open .card{transform:none}
+  .card .heart{font-size:2.4rem;color:#e5195a;animation:beat 1.2s infinite}
+  @keyframes beat{0%,100%{transform:scale(1)}20%{transform:scale(1.25)}40%{transform:scale(1)}}
+  .card p{font-family:'Caveat',cursive;font-weight:700;font-size:clamp(2rem,7vw,2.8rem);line-height:1.15;margin:.8rem 0 .4rem}
+  .card small{font-family:Georgia,serif;font-style:italic;opacity:.65;display:block;margin-top:1rem}
+  .close{position:absolute;top:.5rem;right:.8rem;background:none;border:none;font-size:1.8rem;color:#7a1032;cursor:pointer;opacity:.5}
+</style>
+</head>
+<body>
+<div id="loading">plantando unas ramitas…</div>
+<button class="hud" id="btnReplay" type="button">↻ volver a florecer</button>
+<button class="hud" id="btnAscii" type="button">ascii: off</button>
+
+<div id="overlay" aria-hidden="true">
+  <div class="card" role="dialog" aria-label="Notita">
+    <button class="close" id="close" aria-label="Cerrar">×</button>
+    <div class="heart">♥</div>
+    <p>te amo changuita,<br>eres el amor de mi vida</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  /* ---------- carga de PixiJS (con respaldos de CDN) ---------- */
+  var PIXI_URLS = [
+    'https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js',
+    'https://unpkg.com/pixi.js@7.4.2/dist/pixi.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.2/pixi.min.js'
+  ];
+  function loadScript(urls, test) {
+    return new Promise(function (resolve, reject) {
+      var i = 0;
+      (function next() {
+        if (test()) return resolve();
+        if (i >= urls.length) return reject(new Error('no script'));
+        var s = document.createElement('script');
+        s.src = urls[i++];
+        s.onload = function () { test() ? resolve() : next(); };
+        s.onerror = next;
+        document.head.appendChild(s);
+      })();
+    });
+  }
+  loadScript(PIXI_URLS, function () { return window.PIXI && window.PIXI.Application; })
+    .then(start)
+    .catch(function (e) {
+      console.error(e);
+      document.getElementById('loading').textContent =
+        'No pude cargar PixiJS (¿sin internet?). Recarga la página.';
+    });
+
+  function start() {
+    document.getElementById('loading').remove();
+
+    /* ---------- utilidades ---------- */
+    var TAU = Math.PI * 2;
+    function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+    function easeInOut(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function easeOutBack(t, k) { k = k || 1.6; var c = k + 1; return 1 + c * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2); }
+    function mixc(a, b, t) {
+      var ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+      var br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+      return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
+    }
+    function rng(seed) { var s = seed; return function () { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
+    var R = rng(20260830);
+
+    /* ---------- aplicación ---------- */
+    var RES = Math.min(window.devicePixelRatio || 1, 3);
+    var app = new PIXI.Application({
+      resizeTo: window, antialias: true, backgroundColor: 0x03000a,
+      resolution: RES, autoDensity: true
+    });
+    document.body.insertBefore(app.view, document.body.firstChild);
+
+    var bg = new PIXI.Container();      // estrellas + resplandor (nítido)
+    var fx = new PIXI.Container();      // el ramo (con filtro ASCII)
+    var top = new PIXI.Container();     // notita, polvito, corazones (nítido)
+    app.stage.addChild(bg, fx, top);
+    var world = new PIXI.Container(); fx.addChild(world);
+    var worldTop = new PIXI.Container(); top.addChild(worldTop);
+
+    /* ---------- texturas pequeñas ---------- */
+    function canvasTex(size, draw) {
+      var c = document.createElement('canvas'); c.width = c.height = size;
+      draw(c.getContext('2d'), size);
+      return PIXI.Texture.from(c);
+    }
+    var dotTex = canvasTex(32, function (g, s) {
+      var gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    });
+    var glowTex = canvasTex(256, function (g, s) {
+      var gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(.4, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    });
+    var sparkTex = canvasTex(64, function (g, s) {
+      g.translate(s / 2, s / 2);
+      g.fillStyle = '#fff'; g.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var r = i % 2 ? s * 0.07 : s * 0.48, a = i * Math.PI / 4 - Math.PI / 2;
+        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath(); g.fill();
+      var gr = g.createRadialGradient(0, 0, 0, 0, 0, s * .2);
+      gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, s * .2, 0, TAU); g.fill();
+    });
+
+    /* ---------- cielo: estrellas, resplandor, estrellas fugaces ---------- */
+    var glow = new PIXI.Sprite(glowTex); glow.anchor.set(.5); glow.tint = 0xff5c9d; glow.alpha = 0;
+    bg.addChild(glow);
+    var stars = [];
+    var starTints = [0xffffff, 0xffe9f2, 0xd9e4ff, 0xffd6e8, 0xfff4d6];
+    for (var si = 0; si < 260; si++) {
+      var isSpark = R() < .06;
+      var sp = new PIXI.Sprite(isSpark ? sparkTex : dotTex);
+      sp.anchor.set(.5);
+      sp.tint = starTints[Math.floor(R() * starTints.length)];
+      var px = isSpark ? 10 + R() * 12 : 2 + R() * 4;
+      sp.scale.set(px / (isSpark ? 64 : 32));
+      bg.addChild(sp);
+      stars.push({ sp: sp, x: R(), y: R(), base: .35 + R() * .65, ph: R() * TAU, spd: .6 + R() * 2.2 });
+    }
+    var shooters = [];
+    for (var hi = 0; hi < 2; hi++) {
+      var sh = new PIXI.Sprite(PIXI.Texture.WHITE);
+      sh.anchor.set(1, .5); sh.width = 110; sh.height = 1.6; sh.tint = 0xffd9ea; sh.alpha = 0; sh.visible = false;
+      bg.addChild(sh);
+      shooters.push({ sp: sh, life: 0, vx: 0, vy: 0 });
+    }
+    var nextShoot = 5;
+
+    /* ---------- filtro ASCII (misma idea que AsciiFilter de pixi-filters) ---------- */
+    var ASCII_FRAG = [
+      'varying vec2 vTextureCoord;',
+      'uniform vec4 filterArea;',
+      'uniform float pixelSize;',
+      'uniform sampler2D uSampler;',
+      'vec2 mapCoord(vec2 coord){ coord *= filterArea.xy; coord += filterArea.zw; return coord; }',
+      'vec2 unmapCoord(vec2 coord){ coord -= filterArea.zw; coord /= filterArea.xy; return coord; }',
+      'vec2 pixelate(vec2 coord, vec2 size){ return floor(coord / size) * size; }',
+      'vec2 getMod(vec2 coord, vec2 size){ return mod(coord, size) / size; }',
+      'float character(float n, vec2 p){',
+      '  p = floor(p * vec2(4.0, -4.0) + 2.5);',
+      '  if (clamp(p.x, 0.0, 4.0) == p.x){',
+      '    if (clamp(p.y, 0.0, 4.0) == p.y){',
+      '      if (int(mod(n / exp2(p.x + 5.0 * p.y), 2.0)) == 1) return 1.0;',
+      '    }',
+      '  }',
+      '  return 0.0;',
+      '}',
+      'void main(){',
+      '  vec2 coord = mapCoord(vTextureCoord);',
+      '  vec2 pixCoord = unmapCoord(pixelate(coord, vec2(pixelSize)));',
+      '  vec4 color = texture2D(uSampler, pixCoord);',
+      '  float gray = (color.r + color.g + color.b) / 3.0;',
+      '  float n = 65536.0;',
+      '  if (gray > 0.2) n = 65600.0;',
+      '  if (gray > 0.3) n = 332772.0;',
+      '  if (gray > 0.4) n = 15255086.0;',
+      '  if (gray > 0.5) n = 23385164.0;',
+      '  if (gray > 0.6) n = 15252014.0;',
+      '  if (gray > 0.7) n = 13199452.0;',
+      '  if (gray > 0.8) n = 11512810.0;',
+      '  vec2 modd = getMod(coord, vec2(pixelSize));',
+      '  gl_FragColor = color * character(n, vec2(-1.0) + modd * 2.0);',
+      '}'
+    ].join('\n');
+    var ascii = new PIXI.Filter(undefined, ASCII_FRAG, { pixelSize: 8 });
+    var asciiOn = false;          // por defecto: vectores nítidos (el filtro ASCII se activa con el botón)
+
+    /* ---------- capas del ramo ---------- */
+    var baseLeafLayer = new PIXI.Container();
+    var stemLayer = new PIXI.Container();
+    var leafLayer = new PIXI.Container();
+    var headLayer = new PIXI.Container();
+    world.addChild(baseLeafLayer, stemLayer, leafLayer, headLayer);
+
+    var P0 = { x: 0, y: -40 };               // donde se juntan los tallos
+    function windX(h, T, ph) {
+      var q = Math.max(0, h) / 560;
+      return (Math.sin(T * 0.9 + ph) * 8 + Math.sin(T * 0.47 + ph * 1.7) * 4) * q * q;
+    }
+    function bez(f, u) {
+      var iu = 1 - u;
+      var a = iu * iu * iu, b = 3 * iu * iu * u, c = 3 * iu * u * u, d = u * u * u;
+      return { x: a * f.P0.x + b * f.P1.x + c * f.P2.x + d * f.P3.x,
+               y: a * f.P0.y + b * f.P1.y + c * f.P2.y + d * f.P3.y };
+    }
+    function stemPt(f, u, T) {
+      var q = bez(f, u);
+      q.x += windX(-q.y + P0.y, T, f.ph);
+      return q;
+    }
+
+    /* ---------- dibujos vectoriales ---------- */
+    function leafGraphic(L, color) {
+      var w = L * 0.22, g = new PIXI.Graphics();
+      g.beginFill(color);
+      g.moveTo(0, 0);
+      g.bezierCurveTo(-w, -L * .25, -w * .7, -L * .75, 0, -L);
+      g.bezierCurveTo(w * .7, -L * .75, w, -L * .25, 0, 0);
+      g.endFill();
+      g.lineStyle(1.6, mixc(color, 0xffffff, .45), .8);
+      g.moveTo(0, -2); g.lineTo(0, -L * .86);
+      return g;
+    }
+    function petalGraphic(L, w, r0, col, baseCol) {
+      var g = new PIXI.Graphics(), y0 = -r0;
+      g.lineStyle({ width: 1.4, color: mixc(col, 0x7a1038, .4), alpha: .8, join: PIXI.LINE_JOIN.ROUND });
+      g.beginFill(col);
+      g.moveTo(0, y0);
+      g.bezierCurveTo(-w * .6, y0 - L * .15, -w * 1.15, y0 - L * .6, -w * .6, y0 - L * .93);
+      g.quadraticCurveTo(0, y0 - L * 1.07, w * .6, y0 - L * .93);
+      g.bezierCurveTo(w * 1.15, y0 - L * .6, w * .6, y0 - L * .15, 0, y0);
+      g.endFill();
+      g.lineStyle(0);
+      /* sombra suave en la base del pétalo */
+      g.beginFill(baseCol, .8);
+      g.drawEllipse(0, y0 - L * .16, w * .55, L * .2);
+      g.endFill();
+      /* brillo central y nervadura */
+      g.beginFill(mixc(col, 0xffffff, .45), .55);
+      g.drawEllipse(0, y0 - L * .62, w * .3, L * .26);
+      g.endFill();
+      g.lineStyle({ width: 1.1, color: mixc(col, 0x7a1038, .3), alpha: .55, cap: PIXI.LINE_CAP.ROUND });
+      g.moveTo(0, y0 - L * .1); g.lineTo(0, y0 - L * .88);
+      return g;
+    }
+    function centerGraphic(r) {
+      var g = new PIXI.Graphics();
+      g.beginFill(0x5a2340); g.drawCircle(0, 0, r * .23); g.endFill();
+      var i, a;
+      g.beginFill(0xffd166);
+      for (i = 0; i < 14; i++) { a = i / 14 * TAU; g.drawCircle(Math.cos(a) * r * .15, Math.sin(a) * r * .15, r * .028); }
+      g.endFill();
+      g.beginFill(0xfff1a8);
+      for (i = 0; i < 7; i++) { a = i / 7 * TAU + .3; g.drawCircle(Math.cos(a) * r * .075, Math.sin(a) * r * .075, r * .024); }
+      g.drawCircle(0, 0, r * .03);
+      g.endFill();
+      return g;
+    }
+
+    /* ---------- las gerberas ---------- */
+    var SPECS = [
+      { x:    0, y: -540, r: 76, c: [0xff5c9d, 0xff94c0, 0xffd0e3], t0: 0.4 },
+      { x: -150, y: -470, r: 70, c: [0xffb3d1, 0xffd1e3, 0xffeaf2], t0: 1.3 },
+      { x:  150, y: -475, r: 72, c: [0xf0344f, 0xff6b7f, 0xffa3b0], t0: 0.9 },
+      { x: -258, y: -360, r: 62, c: [0xffb199, 0xffd0b8, 0xfff0d9], t0: 2.3 },
+      { x:  258, y: -365, r: 62, c: [0xff7eb0, 0xffaed0, 0xffd9e8], t0: 2.7 },
+      { x:  -68, y: -410, r: 70, c: [0xe8284f, 0xff5470, 0xff93a6], t0: 1.7 },
+      { x:   76, y: -398, r: 68, c: [0xffd0e3, 0xffe6f0, 0xffffff], t0: 2.0 },
+      { x: -170, y: -322, r: 62, c: [0xff4f93, 0xff86b8, 0xffc2da], t0: 3.1 },
+      { x:  172, y: -326, r: 62, c: [0xff8a80, 0xffb3a7, 0xffd9cf], t0: 3.4 },
+      { x:    0, y: -292, r: 66, c: [0xffd54f, 0xffe58a, 0xfff3c4], t0: 3.7 }
+    ];
+    var RINGS = [
+      { n: 22, len: 1.00, w: .105, off: 0,   delay: 0.0 },
+      { n: 18, len: 0.80, w: .115, off: .5,  delay: 0.45 },
+      { n: 14, len: 0.58, w: .125, off: .25, delay: 0.9 }
+    ];
+    var flowers = [];
+    SPECS.forEach(function (sp, i) {
+      var f = { x: sp.x, y: sp.y, r: sp.r, t0: sp.t0 };
+      f.ph = R() * TAU; f.dur = 3.4; f.sw = 8;
+      f.col = mixc(0x6fd39a, 0x58c08a, R());
+      f.tilt = sp.x / 900;
+      f.P0 = P0;
+      f.P1 = { x: sp.x * .03, y: P0.y + (sp.y - P0.y) * .32 };
+      f.P2 = { x: sp.x * .9,  y: sp.y + 110 };
+      f.P3 = { x: sp.x, y: sp.y };
+      f.stem = new PIXI.Graphics(); stemLayer.addChild(f.stem);
+
+      f.leaves = [];
+      [0.36, 0.56, 0.76].forEach(function (u, k) {
+        var L = (46 + R() * 26) * sp.r / 70;
+        var g = leafGraphic(L, mixc(0x58c08a, 0x8fe0ac, R()));
+        g.visible = false; leafLayer.addChild(g);
+        f.leaves.push({ g: g, u: u, side: (k + i) % 2 ? 1 : -1 });
+      });
+
+      var head = new PIXI.Container(); head.visible = false; f.head = head;
+      f.calyx = new PIXI.Graphics();
+      f.calyx.beginFill(0x7fe0a5); f.calyx.drawCircle(0, 0, sp.r * .2); f.calyx.endFill();
+      head.addChild(f.calyx);
+      f.petals = [];
+      RINGS.forEach(function (rg, ri) {
+        for (var k = 0; k < rg.n; k++) {
+          var ang = (k + rg.off) / rg.n * TAU;
+          if (ang > Math.PI) ang -= TAU;
+          ang += (R() - .5) * .08;
+          var L = sp.r * rg.len * (.94 + R() * .12);
+          var col = mixc(sp.c[ri], 0xffffff, R() * .16);
+          var base = mixc(sp.c[ri], 0x7a1038, .38);
+          var g = petalGraphic(L, sp.r * rg.w, sp.r * .1, col, base);
+          g.visible = false;
+          head.addChild(g);
+          f.petals.push({ g: g, ang: ang, delay: rg.delay + k * .018, dur: 2.3 });
+        }
+      });
+      f.center = centerGraphic(sp.r); f.center.visible = false; head.addChild(f.center);
+      f.sortY = sp.y;
+      flowers.push(f);
+    });
+    flowers.slice().sort(function (a, b) { return a.sortY - b.sortY; })
+      .forEach(function (f) { headLayer.addChild(f.head); });
+
+    /* hojas grandes en la base */
+    var baseLeaves = [];
+    [[-72, 150], [-45, 175], [-20, 190], [18, 185], [44, 170], [70, 145], [0, 200]].forEach(function (d, i) {
+      var g = leafGraphic(d[1], mixc(0x4aae7c, 0x8fe0ac, R()));
+      g.position.set(d[0] * .12, -42); g.rotation = d[0] * Math.PI / 180;
+      g.scale.set(0); baseLeafLayer.addChild(g);
+      baseLeaves.push({ g: g, t0: 1.2 + i * .25, rot: g.rotation, ph: R() * TAU });
+    });
+
+    /* papel de ramo + listón */
+    /* sin papel: solo un moñito de listón que amarra los tallos */
+    var paper = new PIXI.Graphics();
+    paper.beginFill(0xc10f48);
+    paper.moveTo(0, -30); paper.bezierCurveTo(-34, -64, -70, -42, -52, -16); paper.bezierCurveTo(-42, -2, -12, -12, 0, -30);
+    paper.moveTo(0, -30); paper.bezierCurveTo(34, -64, 70, -42, 52, -16); paper.bezierCurveTo(42, -2, 12, -12, 0, -30);
+    paper.moveTo(-4, -26); paper.lineTo(-30, 40); paper.lineTo(-12, 32); paper.lineTo(0, -22); paper.closePath();
+    paper.moveTo(4, -26);  paper.lineTo(30, 40);  paper.lineTo(12, 32);  paper.lineTo(0, -22); paper.closePath();
+    paper.endFill();
+    paper.beginFill(0xff5c8a); paper.drawCircle(0, -28, 9); paper.endFill();
+    paper.alpha = 0;
+    world.addChild(paper);
+
+    /* ---------- la notita metida en el ramo ---------- */
+    var CARD = { x: 122, y: -250 };
+    var card = new PIXI.Container();
+    var cardGlow = new PIXI.Sprite(glowTex); cardGlow.anchor.set(.5); cardGlow.tint = 0xff8fb8; cardGlow.scale.set(.85);
+    var stick = new PIXI.Graphics();
+    stick.lineStyle({ width: 5, color: 0x8de0a7, cap: PIXI.LINE_CAP.ROUND });
+    stick.moveTo(0, 22); stick.lineTo(-30, 112);
+    var cardBody = new PIXI.Graphics();
+    cardBody.beginFill(0xfff6ea); cardBody.lineStyle(2, 0xff5c8a, 1);
+    cardBody.drawRoundedRect(-40, -30, 80, 60, 7); cardBody.endFill();
+    cardBody.lineStyle(1.8, 0xff8fb8, .9);
+    cardBody.moveTo(-40, -30); cardBody.lineTo(0, 4); cardBody.lineTo(40, -30);
+    cardBody.lineStyle(0);
+    cardBody.beginFill(0xe8284f);
+    cardBody.moveTo(0, 16); cardBody.bezierCurveTo(-17, 2, -8, -12, 0, -3);
+    cardBody.bezierCurveTo(8, -12, 17, 2, 0, 16);
+    cardBody.endFill();
+    card.addChild(cardGlow, stick, cardBody);
+    card.position.set(CARD.x, CARD.y);
+    card.visible = false;
+    card.eventMode = 'static'; card.cursor = 'pointer';
+    card.hitArea = new PIXI.Rectangle(-52, -44, 104, 90);
+    worldTop.addChild(card);
+
+    /* polvito brillante flotando */
+    var specks = [];
+    for (var pi = 0; pi < 60; pi++) {
+      var spk = new PIXI.Sprite(dotTex); spk.anchor.set(.5);
+      spk.tint = [0xffd0e3, 0xfff1a8, 0xff94c0, 0xffffff][pi % 4];
+      spk.scale.set((.12 + R() * .22));
+      spk.blendMode = PIXI.BLEND_MODES.ADD;
+      worldTop.addChild(spk);
+      specks.push({ sp: spk, x: -320 + R() * 640, y: -600 + R() * 760, vy: 10 + R() * 22, ph: R() * TAU });
+    }
+    var bursts = [];
+    function burst(n) {
+      for (var i = 0; i < n; i++) {
+        var s = new PIXI.Sprite(dotTex); s.anchor.set(.5);
+        s.tint = [0xff5c9d, 0xff94c0, 0xffd0e3, 0xe8284f, 0xfff1a8][i % 5];
+        s.scale.set(.25 + R() * .35);
+        s.position.set(CARD.x, CARD.y);
+        worldTop.addChild(s);
+        var a = -Math.PI / 2 + (R() - .5) * 2.4, v = 160 + R() * 320;
+        bursts.push({ sp: s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 2.2 + R() * 1.6 });
+      }
+    }
+
+    /* ---------- interfaz ---------- */
+    var overlay = document.getElementById('overlay');
+    function openNote() {
+      overlay.classList.add('open'); overlay.setAttribute('aria-hidden', 'false');
+      burst(70);
+    }
+    function closeNote() {
+      overlay.classList.remove('open'); overlay.setAttribute('aria-hidden', 'true');
+    }
+    card.on('pointertap', openNote);
+    document.getElementById('close').addEventListener('click', closeNote);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeNote(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNote(); });
+    document.getElementById('btnAscii').addEventListener('click', function () {
+      asciiOn = !asciiOn; fx.filters = asciiOn ? [ascii] : null;
+      this.textContent = 'ascii: ' + (asciiOn ? 'on' : 'off');
+    });
+    document.getElementById('btnReplay').addEventListener('click', function () {
+      T = 0; paused = false;
+      bursts.forEach(function (b) { worldTop.removeChild(b.sp); }); bursts.length = 0;
+    });
+
+    /* ---------- maquetación ---------- */
+    var W = 0, H = 0, S = 1;
+    function layout() {
+      W = app.screen.width; H = app.screen.height;
+      S = Math.min(W / 700, H / 820);
+      var ox = W / 2, oy = H / 2 + 285 * S;
+      world.scale.set(S); world.position.set(ox, oy);
+      worldTop.scale.set(S); worldTop.position.set(ox, oy);
+      fx.filterArea = new PIXI.Rectangle(0, 0, W, H);
+      glow.position.set(ox, oy - 330 * S); glow.scale.set(S * 3.8);
+      stars.forEach(function (st) { st.sp.position.set(st.x * W, st.y * H); });
+      var res = app.renderer.resolution;
+      var size = Math.max(6, Math.min(11, Math.round(Math.min(W, H) / 85)));
+      ascii.resolution = res;
+      ascii.uniforms.pixelSize = size * res;
+    }
+
+    /* ---------- animación ---------- */
+    var T = 0, paused = false;
+
+    function updateFlower(f) {
+      var p = easeInOut(clamp01((T - f.t0) / f.dur));
+      var g = f.stem; g.clear();
+      var n = Math.max(2, Math.ceil(p * 40) + 1), k, q;
+      if (p > 0.001) {
+        g.lineStyle({ width: f.sw, color: f.col, cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND });
+        for (k = 0; k < n; k++) {
+          q = stemPt(f, p * k / (n - 1), T);
+          if (k) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y);
+        }
+      }
+      /* hojitas que brotan del tallo */
+      f.leaves.forEach(function (lf) {
+        var a = clamp01((p - lf.u - .04) / .22);
+        lf.g.visible = a > 0;
+        if (a <= 0) return;
+        var c = stemPt(f, lf.u, T), c2 = stemPt(f, Math.min(1, lf.u + .02), T);
+        var ang = Math.atan2(c2.x - c.x, -(c2.y - c.y));
+        lf.g.position.set(c.x, c.y);
+        lf.g.rotation = ang + lf.side * .9 + Math.sin(T * 1.3 + f.ph) * .03;
+        lf.g.scale.set(Math.max(0, easeOutBack(a, 1.3)));
+      });
+      /* capullo → flor */
+      var budP = clamp01((p - .82) / .18);
+      f.head.visible = budP > 0;
+      if (budP <= 0) return;
+      var tip = stemPt(f, p, T), tip2 = stemPt(f, Math.max(0, p - .02), T);
+      var ang2 = Math.atan2(tip.x - tip2.x, -(tip.y - tip2.y));
+      f.head.position.set(tip.x, tip.y);
+      f.head.rotation = ang2 * .5 + f.tilt + Math.sin(T * 1.1 + f.ph) * .03;
+      f.calyx.scale.set(Math.max(0, easeOutBack(budP, 1.2)));
+      var tb = T - (f.t0 + f.dur);
+      for (var i = 0; i < f.petals.length; i++) {
+        var pt = f.petals[i];
+        var l = clamp01((tb - .1 - pt.delay) / pt.dur);
+        var e = easeOutBack(l, 1.15);
+        pt.g.visible = true;
+        pt.g.rotation = pt.ang * easeOutCubic(l);
+        pt.g.scale.set(Math.max(0, (.08 + .92 * e) * budP), Math.max(0, (.2 + .8 * e) * budP));
+      }
+      var cl = clamp01((tb - .9) / 1.2);
+      f.center.visible = cl > 0;
+      f.center.scale.set(Math.max(0, easeOutBack(cl, 1.4)));
+      f.head.scale.set(1 + .015 * Math.sin(T * 1.2 + f.ph));
+    }
+
+    function frame(dt) {
+      if (app.screen.width !== W || app.screen.height !== H) layout();
+
+      flowers.forEach(updateFlower);
+
+      baseLeaves.forEach(function (b) {
+        var a = clamp01((T - b.t0) / 1.6);
+        b.g.scale.set(Math.max(0, easeOutBack(a, 1.2)));
+        b.g.rotation = b.rot + Math.sin(T * .8 + b.ph) * .025;
+      });
+
+      var pa = easeOutCubic(clamp01((T - 4.5) / 2));
+      paper.alpha = pa; paper.scale.set(.6 + .4 * pa);
+
+      /* cielo */
+      stars.forEach(function (st) { st.sp.alpha = st.base * (.55 + .45 * Math.sin(T * st.spd + st.ph)); });
+      var bl = clamp01((T - 4) / 8);
+      glow.alpha = .06 + .26 * bl;
+      if (T > nextShoot) {
+        var s = shooters.find(function (x) { return x.life <= 0; });
+        if (s) {
+          var a = .45 + R() * .3;
+          s.life = 1; s.vx = Math.cos(a) * 720; s.vy = Math.sin(a) * 720;
+          s.sp.rotation = a; s.sp.position.set(R() * W * .6, R() * H * .35); s.sp.visible = true;
+        }
+        nextShoot = T + 5 + R() * 6;
+      }
+      shooters.forEach(function (s) {
+        if (s.life <= 0) return;
+        s.life -= dt * .9; s.sp.x += s.vx * dt; s.sp.y += s.vy * dt;
+        s.sp.alpha = Math.max(0, Math.min(1, s.life * 2)) * .85;
+        if (s.life <= 0) s.sp.visible = false;
+      });
+
+      /* polvito */
+      var sa = clamp01((T - 5) / 6);
+      specks.forEach(function (s) {
+        s.y -= s.vy * dt; if (s.y < -640) s.y = 150;
+        s.sp.position.set(s.x + Math.sin(T * .8 + s.ph) * 14, s.y);
+        s.sp.alpha = sa * (.25 + .55 * Math.abs(Math.sin(T * 1.5 + s.ph)));
+      });
+      for (var i = bursts.length - 1; i >= 0; i--) {
+        var b = bursts[i];
+        b.life += dt; b.vy += 260 * dt;
+        b.sp.x += b.vx * dt; b.sp.y += b.vy * dt;
+        b.sp.alpha = Math.max(0, 1 - b.life / b.max);
+        if (b.life >= b.max) { worldTop.removeChild(b.sp); bursts.splice(i, 1); }
+      }
+
+      /* notita */
+      var ca = clamp01((T - 12) / .9);
+      card.visible = ca > 0;
+      if (ca > 0) {
+        card.scale.set(Math.max(0, easeOutBack(ca, 2)));
+        card.position.set(CARD.x + windX(-CARD.y + P0.y, T, 1.3), CARD.y);
+        card.rotation = -.12 + Math.sin(T * 2.3) * .06;
+        cardGlow.alpha = .35 + .3 * Math.sin(T * 3);
+      }
+    }
+
+    layout();
+    app.ticker.add(function () {
+      var dt = Math.min(app.ticker.deltaMS / 1000, .05);
+      if (!paused) T += dt;
+      frame(dt);
+    });
+    window.__bloom = { set: function (t) { T = t; paused = true; }, play: function () { paused = false; } };
+  }
+})();
+</script>
+</body>
+</html>

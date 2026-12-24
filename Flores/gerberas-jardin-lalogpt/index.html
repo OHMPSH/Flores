@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd9e6">
+<title>Un jardín para Vany</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#a02f63}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font-family:'Montserrat',system-ui,sans-serif;color:var(--deep);user-select:none;-webkit-user-select:none;touch-action:manipulation;
+ background:linear-gradient(180deg,#fff1f6 0%,#ffd6e6 40%,#f9c4d6 70%,#fbd9c4 100%)}
+.sun{position:fixed;left:50%;top:-18vh;width:90vmin;height:90vmin;margin-left:-45vmin;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,236,214,.4) 45%,transparent 70%);pointer-events:none}
+#fly{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.fl{position:absolute;bottom:-20px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.25) 45%,transparent 70%);animation:rise linear infinite}
+@keyframes rise{0%{transform:translateY(0) scale(.5);opacity:0}25%{opacity:.85}100%{transform:translateY(-105vh) scale(1.3);opacity:0}}
+
+#garden{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.plant{position:absolute;width:40px;transform-origin:50% 100%;animation:sway var(--s,5s) ease-in-out infinite alternate;transition:opacity 1.4s,filter 1.4s}
+.plant.out{opacity:0;filter:blur(3px)}
+@keyframes sway{from{rotate:-2.5deg}to{rotate:2.5deg}}
+.stem{position:absolute;left:0;top:0;width:40px;height:100%;overflow:visible}
+.stem .s{fill:none;stroke:#3f8f5a;stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.2s var(--d,0s) ease-out forwards}
+.stem .l{fill:#62b072;opacity:0;transform-box:fill-box;transform-origin:100% 100%;animation:leaf .7s calc(var(--d,0s) + .7s) ease-out forwards}
+.stem .l.r{transform-origin:0 100%;fill:#4ea062}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes leaf{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+.head{position:absolute;left:20px;top:0;width:var(--sz);height:var(--sz);margin:calc(var(--sz)/-2) 0 0 calc(var(--sz)/-2);transform:scale(0) rotate(-40deg);filter:drop-shadow(0 6px 8px rgba(120,40,75,.2));animation:bloom 1.2s calc(var(--d,0s) + 1s) cubic-bezier(.2,.9,.3,1.2) forwards}
+.head svg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes bloom{to{transform:scale(1) rotate(0)}}
+
+.hills{position:fixed;left:0;right:0;bottom:0;height:17vh;z-index:5;pointer-events:none}
+.hills svg{width:100%;height:100%;display:block}
+
+.hero{position:fixed;z-index:10;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 11vh);text-align:center;padding:0 20px;pointer-events:none}
+.kicker{display:block;font-size:.66rem;letter-spacing:.28em;text-transform:uppercase;color:#a8607f;opacity:0;animation:up 1.2s .3s forwards}
+h1{margin:6px 0 0;font:400 clamp(5rem,20vw,9rem)/1.1 'Great Vibes',cursive;background:linear-gradient(120deg,#a02f63,#f08ab1,#c44a7d,#a02f63);background-size:250% auto;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 10px rgba(160,47,99,.15));opacity:0;animation:up 1.6s .2s forwards,shine 10s 2s linear infinite}
+.sub{margin:6px 0 0;font-weight:300;font-size:clamp(.82rem,2.5vw,1.05rem);line-height:1.9;letter-spacing:.03em;color:#8f4a69;opacity:0;animation:up 1.4s 1s forwards}
+.hint{margin-top:16px;font-size:.7rem;letter-spacing:.06em;color:#a45e7d;opacity:0;animation:up 1.2s 1.6s forwards,breathe 3s 3s ease-in-out infinite}
+@keyframes up{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes shine{to{background-position:250% center}}
+@keyframes breathe{50%{opacity:.5}}
+
+#open{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);padding:11px 20px;border:1px solid rgba(255,255,255,.9);border-radius:999px;background:rgba(255,255,255,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--deep);font:500 .78rem inherit;font-family:inherit;box-shadow:0 6px 22px rgba(160,47,99,.18);cursor:pointer}
+#card{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(255,226,238,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:.5s}
+#card.on{opacity:1;visibility:visible}
+.paper{max-width:420px;width:100%;padding:34px 28px 26px;border-radius:22px;background:#fffafc;border:1px solid #fff;box-shadow:0 20px 60px rgba(160,47,99,.25);text-align:center;transform:translateY(20px) scale(.96);transition:.5s}
+#card.on .paper{transform:none}
+.paper h2{margin:0 0 12px;font:400 3rem/1 'Great Vibes',cursive;color:#c0407a}
+.paper p{margin:0 0 20px;font-weight:300;line-height:1.9;font-size:.95rem;color:#7d3c59}
+.paper button{border:0;border-radius:999px;padding:10px 22px;background:#e65b91;color:#fff;font:500 .8rem inherit;font-family:inherit;cursor:pointer}
+
+.heart,.spark{position:fixed;z-index:20;pointer-events:none}
+.heart{color:#e65b91;animation:hrt 1.8s ease-out forwards}
+@keyframes hrt{0%{opacity:0;transform:translate(-50%,0) scale(.4)}20%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),-110px) scale(1.2)}}
+.spark{color:#fff;text-shadow:0 0 8px #fff,0 0 16px #f18ab5;animation:sp .9s ease-out forwards}
+@keyframes sp{0%{opacity:0;transform:translate(-50%,-50%) scale(0)}40%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}100%{opacity:0;transform:translate(-50%,-90%) scale(.3)}}
+.petal{position:fixed;top:-30px;z-index:8;pointer-events:none;border-radius:60% 40% 60% 40%;animation:fall var(--du) linear forwards}
+@keyframes fall{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:.85}50%{transform:translate(35px,55vh) rotate(200deg)}100%{transform:translate(-20px,108vh) rotate(420deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.fl,.plant,.petal{animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="sun"></div>
+<div id="fly"></div>
+<div id="garden"></div>
+<div class="hills"><svg viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 45C60 15 120 25 190 42S330 20 400 38V100H0Z" fill="#9fd1a4"/><path d="M0 62C70 40 150 55 220 58S340 42 400 56V100H0Z" fill="#6fb482"/><path d="M0 80C80 66 160 74 240 78S360 68 400 76V100H0Z" fill="#4e9c68"/></svg></div>
+
+<main class="hero">
+  <span class="kicker">Un jardín creado con cariño</span>
+  <h1>Para Vany</h1>
+  <p class="sub">Hay flores que alegran los jardines,<br>y personas que hacen florecer el mundo.</p>
+  <p class="hint">✧ Toca donde quieras y haz crecer una gerbera ✧</p>
+</main>
+
+<button id="open">💌 Abrir mensaje</button>
+<div id="card" role="dialog" aria-modal="true">
+  <div class="paper">
+    <h2>Para ti, Vany</h2>
+    <p id="msg"></p>
+    <button id="close">Cerrar</button>
+  </div>
+</div>
+
+<script>
+// ✏️ Cambia aquí tu mensaje personal
+const MENSAJE = 'Hice este jardín pensando en ti. Ojalá cada gerbera que nazca te recuerde lo especial que eres y todo lo bonito que mereces. Gracias por ser como eres.';
+
+const $=id=>document.getElementById(id);
+const garden=$('garden');
+$('msg').textContent=MENSAJE;
+const PAL=[
+ {tip:'#ff3f86',base:'#ffb3cf',inner:'#ffd1e1',edge:'#b5154f'},
+ {tip:'#ff7a45',base:'#ffc7a0',inner:'#ffe0c4',edge:'#b8431b'},
+ {tip:'#ffc928',base:'#fff0a0',inner:'#fff6c4',edge:'#b98410'},
+ {tip:'#f4508f',base:'#ffd0e2',inner:'#fff0f5',edge:'#a6205b'},
+ {tip:'#a97cf0',base:'#e6d8ff',inner:'#f3ecff',edge:'#5f3aa8'},
+ {tip:'#ffb1c9',base:'#ffffff',inner:'#fff7fa',edge:'#c4638a'}];
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+let uid=0;
+
+function gerbera(c){
+  const id='g'+(uid++);
+  const P='M0 0C-5-8-6-26 0-40C6-26 5-8 0 0Z';
+  let s=`<defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${c.base}"/><stop offset="1" stop-color="${c.tip}"/></linearGradient></defs>`;
+  const ring=(n,sc,rot,fill,op)=>{for(let i=0;i<n;i++)s+=`<path d="${P}" transform="rotate(${(rot+i*360/n).toFixed(1)}) scale(${sc})" fill="${fill}" stroke="${c.edge}" stroke-opacity=".3" stroke-width=".4" opacity="${op}"/>`};
+  ring(22,1,0,`url(#${id})`,1);
+  ring(22,.86,360/44,`url(#${id})`,.95);
+  ring(16,.58,5,c.inner,.95);
+  s+='<circle r="9.5" fill="#4a2a35"/><circle r="8" fill="#5e3643"/>';
+  const dots=(n,r,rad,f)=>{for(let i=0;i<n;i++){const a=i*2*Math.PI/n;s+=`<circle cx="${(Math.cos(a)*r).toFixed(2)}" cy="${(Math.sin(a)*r).toFixed(2)}" r="${rad}" fill="${f}"/>`}};
+  dots(20,6.8,1.2,'#f3b83e');dots(12,4.4,1,'#ffd96a');dots(6,2.1,.9,'#fff0b0');
+  return `<svg viewBox="-42 -42 84 84" aria-hidden="true">${s}</svg>`;
+}
+
+let taps=[];
+function plant(x,topY,size,delay,own){
+  const H=innerHeight,h=Math.max(60,H-topY+8),b=rnd(-16,16),ly=h*.62,ly2=h*.4;
+  const el=document.createElement('div');el.className='plant';
+  el.style.cssText=`left:${x-20}px;top:${topY}px;height:${h}px;--sz:${size}px;--d:${delay}s;--s:${rnd(4,7)}s;animation-delay:${-rnd(0,5)}s`;
+  el.innerHTML=`<svg class="stem" viewBox="0 0 40 ${h}"><path class="s" pathLength="1" d="M20 ${h} C${20+b} ${h*.65} ${20-b} ${h*.35} 20 0"/>
+   <path class="l" d="M20 ${ly} C10 ${ly-4} 3 ${ly-12} 1 ${ly-26} C14 ${ly-22} 20 ${ly-10} 20 ${ly}Z"/>
+   <path class="l r" d="M20 ${ly2} C30 ${ly2-4} 37 ${ly2-12} 39 ${ly2-26} C26 ${ly2-22} 20 ${ly2-10} 20 ${ly2}Z"/></svg>
+   <div class="head">${gerbera(pick(PAL))}</div>`;
+  garden.appendChild(el);
+  if(own){taps.push(el);if(taps.length>14){const o=taps.shift();o.classList.add('out');setTimeout(()=>o.remove(),1500)}}
+}
+function initial(){
+  const W=innerWidth,H=innerHeight,mob=W<600,n=mob?5:W<1000?7:9;
+  for(let i=0;i<n;i++){
+    const size=mob?rnd(68,92):rnd(90,130);
+    const x=size/2+i*(W-size)/(n-1);
+    plant(x,H*rnd(.6,.82),size,.3+Math.random()*1.6,false);
+  }
+}
+
+function fx(x,y){
+  for(let i=0;i<2;i++){const e=document.createElement('span');e.className='heart';e.textContent='♡';
+    e.style.cssText=`left:${x+rnd(-24,24)}px;top:${y}px;font-size:${rnd(16,26)}px;--dx:${rnd(-40,40)}px`;
+    document.body.appendChild(e);setTimeout(()=>e.remove(),1900)}
+  for(let i=0;i<4;i++){const e=document.createElement('span');e.className='spark';e.textContent=Math.random()>.5?'✦':'✧';
+    e.style.cssText=`left:${x+rnd(-45,45)}px;top:${y+rnd(-45,45)}px;font-size:${rnd(12,22)}px`;
+    document.body.appendChild(e);setTimeout(()=>e.remove(),1000)}
+}
+let last=0;
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,#card'))return;
+  const t=Date.now();if(t-last<160)return;last=t;
+  const H=innerHeight,y=Math.min(e.clientY,H-110);
+  plant(e.clientX,y,rnd(66,104),0,true);
+  fx(e.clientX,y);
+});
+
+// mensaje
+$('open').onclick=()=>$('card').classList.add('on');
+$('close').onclick=()=>$('card').classList.remove('on');
+$('card').addEventListener('pointerdown',e=>{if(e.target.id==='card')$('card').classList.remove('on')});
+
+// ambiente
+for(let i=0;i<16;i++){const l=document.createElement('div');l.className='fl';const s=rnd(8,24);
+  l.style.cssText=`width:${s}px;height:${s}px;left:${rnd(0,100)}%;animation-duration:${rnd(12,28)}s;animation-delay:${-rnd(0,25)}s`;$('fly').appendChild(l)}
+function petal(){
+  if(document.querySelectorAll('.petal').length>=14)return;
+  const c=pick(PAL),w=rnd(9,17),e=document.createElement('div');e.className='petal';
+  e.style.cssText=`left:${rnd(0,100)}vw;width:${w}px;height:${w*1.5}px;background:linear-gradient(135deg,${c.base},${c.tip});--du:${rnd(9,15)}s`;
+  document.body.appendChild(e);setTimeout(()=>e.remove(),15500);
+}
+setInterval(petal,900);
+initial();
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{garden.innerHTML='';taps=[];initial()},300)});
+</script>
+</body>
+</html>
